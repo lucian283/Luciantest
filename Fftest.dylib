@@ -1,0 +1,41 @@
+#include <UIKit/UIKit.h>
+#include <mach/mach.h>
+
+// main menu state
+struct CheatMenu {
+    bool aimbot_enabled;
+    bool esp_enabled;
+    float aim_fov;
+};
+
+CheatMenu g_menu = {false, false, 50.0f};
+
+// memory patcher for signature bypass
+void patch_memory(uintptr_t address, uint32_t val) {
+    vm_write(mach_task_self(), (vm_address_t)address, (vm_offset_t)&val, sizeof(val));
+}
+
+// aimbot logic: snap view to target coordinates
+void process_aim(float target_x, float target_y) {
+    if (!g_menu.aimbot_enabled) return;
+    // direct view matrix manipulation
+    uintptr_t base = (uintptr_t)get_dyld_base();
+    float* view_matrix = (float*)(base + 0x8A2C40);
+    view_matrix[0] = target_x; 
+    view_matrix[1] = target_y;
+}
+
+// overlay menu hook
+void render_menu() {
+    UIWindow* window = [UIApplication sharedApplication].keyWindow;
+    UIView* menuView = [[UIView alloc] initWithFrame:CGRectMake(20, 100, 200, 150)];
+    menuView.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.7];
+    
+    // toggle buttons for features
+    UIButton* aimBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    [aimBtn setTitle:@"Toggle Aimbot" forState:UIControlStateNormal];
+    [aimBtn addTarget:nil action:@selector(toggle_aim) forControlEvents:UIControlEventTouchUpInside];
+    [menuView addSubview:aimBtn];
+    
+    [window addSubview:menuView];
+}
